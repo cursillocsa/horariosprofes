@@ -22,12 +22,14 @@ table.ctl{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}tabl
  <input type="file" id="f" accept=".xlsx,.xls">
  <div id="info" class="ayuda"></div>
 </div>
+<div class="card" id="dblc" style="display:none"></div>
 <div class="card" id="ctlc" style="display:none"><b>Control por grupo</b> <span class="ayuda">(turnos de clase vs. profes asignados)</span><div id="ctl"></div></div>
 <div class="card" id="paso2" style="display:none">
  <b>2.</b> Elegí tu nombre (como aparece en rojo en el horario)
  <input type="text" id="nom" list="nombres" placeholder="Ej: Fran" autocomplete="off">
  <datalist id="nombres"></datalist>
  <div id="chips"></div>
+ <label style="font-weight:400;margin-top:12px"><input type="checkbox" id="full"> Mostrar la semana completa (lunes a viernes), con los días libres</label>
  <label>Título de la semana</label>
  <input type="text" id="sem">
  <button id="go">🖼️ Armar mi imagen</button>
@@ -150,27 +152,28 @@ function lineasItem(m,it,ancho,FS){
   cand.forEach(function(q,j){m.font=(q.b?'bold ':'')+FS+'px '+FUENTE;w+=m.measureText((j?' ':'')+q.p).width;});
   if(w>ancho&&act.length){lineas.push(act);act=[{p:p,b:i<negHasta}];}else act=cand;});
  if(act.length)lineas.push(act);return lineas;}
-function armar(nombre,semana){
+function armar(nombre,semana,completa){
  var key=sinT(nombre),slots=[];for(var d=0;d<7;d++)slots.push([[],[]]);var total=0;
  S.blocks.forEach(function(b){for(var t=0;t<2;t++){var c=b.cls[t];if(!c||!c.partes.some(function(q){return sinT(q)===key;}))continue;slots[b.d][t].push({b:b,c:c});total++;}});
  var maxD=4;for(var d=5;d<7;d++)if(slots[d][0].length||slots[d][1].length)maxD=d;
+ var cols=[];for(var d0=0;d0<7;d0++){if(completa?d0<=maxD:(slots[d0][0].length||slots[d0][1].length))cols.push(d0);}if(!cols.length)for(var d1=0;d1<=maxD;d1++)cols.push(d1);
  var CW=380,LW=140,PAD=14,LH=27,FS=22,STR=38,HEAD=84,DH=48,GAP=8;
  var m=document.createElement('canvas').getContext('2d');
  function medir(it){it.L=lineasItem(m,it,CW-2*PAD-6,FS);it.bloque=it.L.length*LH+(it.c.prof?LH+8:0);it.alto=STR+6+PAD*2+it.bloque;}
  var alturas=[0,0];
- for(var t=0;t<2;t++){var mx=130;for(var d=0;d<=maxD;d++){var h=GAP;slots[d][t].forEach(function(it){medir(it);h+=it.alto+GAP;});mx=Math.max(mx,h);}alturas[t]=mx;}
- var W=LW+(maxD+1)*CW,H=HEAD+DH+alturas[0]+alturas[1]+4,esc=2;
- var cv=document.createElement('canvas');cv.width=W*esc;cv.height=H*esc;var x=cv.getContext('2d');x.scale(esc,esc);
+ for(var t=0;t<2;t++){var mx=130;for(var ci0=0;ci0<cols.length;ci0++){var d=cols[ci0];var h=GAP;slots[d][t].forEach(function(it){medir(it);h+=it.alto+GAP;});mx=Math.max(mx,h);}alturas[t]=mx;}
+ var W=Math.max(LW+cols.length*CW,700),H=HEAD+DH+alturas[0]+alturas[1]+4,esc=Math.min(3,Math.sqrt(14e6/(W*H)));
+ var cv=document.createElement('canvas');cv.width=Math.round(W*esc);cv.height=Math.round(H*esc);var x=cv.getContext('2d');x.scale(esc,esc);
  x.fillStyle='#ffffff';x.fillRect(0,0,W,H);
  x.fillStyle='#1f3a5f';x.fillRect(0,0,W,HEAD);x.fillStyle='#fff';x.textBaseline='middle';x.textAlign='left';
  x.font='bold 38px '+FUENTE;x.fillText('Horario de '+nombre,24,HEAD/2-12);x.font='22px '+FUENTE;x.fillStyle='#cfe0f5';x.fillText((semana?semana+'  ·  ':'')+total+(total===1?' turno':' turnos'),24,HEAD/2+22);
  var y0=HEAD;x.textAlign='center';
- for(var d=0;d<=maxD;d++){x.fillStyle='#333';x.fillRect(LW+d*CW,y0,CW,DH);x.fillStyle='#fff';x.font='bold 24px '+FUENTE;x.fillText(DIAS_T[d],LW+d*CW+CW/2,y0+DH/2+1);
-  x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(LW+d*CW,y0,CW,DH);}
+ for(var ci=0;ci<cols.length;ci++){var d=cols[ci];x.fillStyle='#333';x.fillRect(LW+ci*CW,y0,CW,DH);x.fillStyle='#fff';x.font='bold 24px '+FUENTE;x.fillText(DIAS_T[d],LW+ci*CW+CW/2,y0+DH/2+1);
+  x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(LW+ci*CW,y0,CW,DH);}
  var y=y0+DH,etq=['MAÑANA','TARDE'];
  for(var t=0;t<2;t++){var h=alturas[t];
   x.fillStyle='#d7e4bd';x.fillRect(0,y,LW,h);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(0,y,LW,h);x.fillStyle='#000';x.font='bold 24px '+FUENTE;x.textAlign='center';x.fillText(etq[t],LW/2,y+h/2);
-  for(var d=0;d<=maxD;d++){var cx=LW+d*CW;x.fillStyle='#f1f2f4';x.fillRect(cx,y,CW,h);
+  for(var ci=0;ci<cols.length;ci++){var d=cols[ci];var cx=LW+ci*CW;x.fillStyle='#f1f2f4';x.fillRect(cx,y,CW,h);
    var its=slots[d][t];
    if(!its.length){x.fillStyle='#b5b9c1';x.font='22px '+FUENTE;x.textAlign='center';x.fillText('— libre —',cx+CW/2,y+h/2);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(cx,y,CW,h);continue;}
    var usado=GAP,extra;its.forEach(function(it){usado+=it.alto+GAP;});extra=(h-usado)/its.length;
@@ -216,6 +219,18 @@ function controlCSA(){
  var h='<div class="res" style="margin-top:18px">CSA (control de seguimiento académico): '+L.length+(L.length===1?' turno con profe':' turnos con profe')+'</div><table class="ctl"><tr><th>Turno</th><th>Apartado CSA</th><th>Lo que dice la celda</th><th>Profe(s)</th></tr>';
  L.forEach(function(x){h+='<tr class="ok"><td>'+DIA_C[x.d]+(x.t?' tarde':' mañana')+'</td><td>'+x.g+'</td><td style="text-align:left">'+x.c.txt+'</td><td>'+x.pf+'</td></tr>';});
  return h+'</table>';}
+
+function dobleTurno(){
+ var M={};
+ S.blocks.forEach(function(b){for(var t=0;t<2;t++){var c=b.cls[t];if(!c||c.kind==='S')continue;
+  c.partes.forEach(function(q){var k=sinT(q);if(k.replace(/\W/g,'').length<2)return;var id=k+'|'+b.d+'|'+t;var o=M[id]||(M[id]={n:q,d:b.d,t:t,g:[]});if(o.g.indexOf(b.g)<0)o.g.push(b.g);});}});
+ var L=Object.keys(M).map(function(k){return M[k];}).filter(function(o){return o.g.length>1;});
+ L.sort(function(a,b){return a.n.localeCompare(b.n,'es')||a.d-b.d||a.t-b.t;});
+ var box=el('dblc');box.style.display='block';
+ if(!L.length){box.innerHTML='<div class="res" style="color:#1b8a3a;margin:0">✅ Nadie tiene doble turno</div>';box.style.border='';return;}
+ box.style.border='2px solid #d11a1a';
+ box.innerHTML='<div class="res" style="color:#b00020;margin:0">⚠️ '+L.length+(L.length===1?' profe con doble turno':' casos de doble turno')+'</div><table class="ctl"><tr><th>Profe</th><th>Cuándo</th><th>Grupos a la misma hora</th></tr>'+
+  L.map(function(o){return '<tr class="mal"><td>'+o.n+'</td><td>'+DIA_C[o.d]+(o.t?' tarde':' mañana')+'</td><td style="text-align:left">'+o.g.join(' + ')+'</td></tr>';}).join('')+'</table>';}
 // ---------- pantalla ----------
 function listoNombres(){var ks=Object.keys(S.nombres).sort(function(a,b){return S.nombres[a].localeCompare(S.nombres[b],'es');});
  el('nombres').innerHTML=ks.map(function(k){return '<option value="'+S.nombres[k].replace(/"/g,'&quot;')+'">';}).join('');
@@ -226,19 +241,19 @@ el('f').onchange=function(){var f=el('f').files[0];if(!f)return;el('info').textC
  var r=new FileReader();r.onload=function(ev){try{var wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array',cellStyles:true,cellHTML:false});var n=analizar(wb);
   if(!n){el('info').innerHTML='<span class="err">No encontré grupos con horario en ese Excel.</span>';return;}
   var nn=Object.keys(S.nombres).length;el('info').innerHTML='✅ Leí '+n+' bloques de grupo y '+nn+' nombres de profes.';
-  el('sem').value=semanaDeArchivo(f.name);el('paso2').style.display='block';listoNombres();controlGrupos();el('vista').style.display='none';}
+  el('sem').value=semanaDeArchivo(f.name);el('paso2').style.display='block';listoNombres();dobleTurno();controlGrupos();el('vista').style.display='none';}
   catch(e){el('info').innerHTML='<span class="err">⚠️ No pude leer el archivo: '+(e.message||e)+'</span>';}};r.readAsArrayBuffer(f);};
 function generar(){var nombre=el('nom').value.trim();if(!nombre){el('msg').innerHTML='<span class="err">Escribí o elegí tu nombre.</span>';return;}
  var key=sinT(nombre);if(S.alias&&S.alias[key])key=S.alias[key];if(!Object.keys(S.nombres).some(function(k){return k===key;})){el('msg').innerHTML='<span class="err">No encuentro "'+nombre+'" en el horario. Elegí uno de la lista de abajo.</span>';return;}
  nombre=S.nombres[key];el('nom').value=nombre;el('msg').textContent='';
- var res=armar(nombre,el('sem').value.trim());CANVAS=res.cv;
+ var res=armar(nombre,el('sem').value.trim(),el('full').checked);CANVAS=res.cv;
  if(!res.total){el('msg').innerHTML='<span class="err">No tenés turnos esta semana.</span>';}
  var cont=el('lienzo');cont.innerHTML='';var img=new Image();img.src=CANVAS.toDataURL('image/png');cont.appendChild(img);
  el('vista').style.display='block';
  el('vista').scrollIntoView({behavior:'smooth'});}
-el('go').onclick=generar;el('nom').onkeydown=function(e){if(e.key==='Enter')generar();};
+el('go').onclick=generar;el('full').onchange=function(){if(CANVAS&&el('nom').value.trim())generar();};el('nom').onkeydown=function(e){if(e.key==='Enter')generar();};
 function nombreImg(){return 'horario-'+sinT(el('nom').value).toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.jpg';}
-function aJpg(cb){CANVAS.toBlob(cb,'image/jpeg',0.93);}
+function aJpg(cb){CANVAS.toBlob(cb,'image/jpeg',0.97);}
 el('dl').onclick=function(){if(!CANVAS)return;aJpg(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombreImg();document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},500);});};
 el('sh').onclick=function(){if(!CANVAS)return;
  // copia la imagen (dentro del toque, para que el navegador lo permita) y abre WhatsApp directo; ahí se pega
