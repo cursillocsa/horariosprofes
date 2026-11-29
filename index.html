@@ -201,19 +201,28 @@ function controlGrupos(){
    if(c.kind==='S'){o.tareas++;continue;}
    o.t++;if(c.partes.length){o.con++;o.asig+=c.partes.length;if(c.partes.length>1)o.dos++;}else o.sin.push(DIA_C[b.d]+(i?' T':' M'));}});
  var ks=Object.keys(G).sort(function(a,b){var x=clavesGrupo(G[a].g),y=clavesGrupo(G[b].g);return x[0]<y[0]?-1:x[0]>y[0]?1:x[1]-y[1];});
- var mal=0,h='<table class="ctl"><tr><th>Grupo</th><th>Turnos de clase</th><th>Turnos con profe</th><th>Profes asignados</th><th>Turnos con 2+ profes</th><th>Estado</th></tr>';
- ks.forEach(function(k){var o=G[k],ok=o.sin.length===0&&o.t>0;if(!ok&&o.t>0)mal++;
+ var mal=0,TT=0,TC=0,TA=0,TD=0,h='<table class="ctl"><tr><th>Grupo</th><th>Turnos de clase</th><th>Turnos con profe</th><th>Profes asignados</th><th>Turnos con 2+ profes</th><th>Estado</th></tr>';
+ ks.forEach(function(k){var o=G[k],ok=o.sin.length===0&&o.t>0;TT+=o.t;TC+=o.con;TA+=o.asig;TD+=o.dos;if(!ok&&o.t>0)mal++;
   h+='<tr class="'+(ok||!o.t?'ok':'mal')+'"><td>'+o.g+'</td><td>'+o.t+'</td><td>'+o.con+'</td><td>'+o.asig+'</td><td>'+(o.dos||'')+'</td><td>'+(!o.t?'<span class="det">solo tareas</span>':ok?'✅':'⚠️ sin profe: <span class="det">'+o.sin.join(', ')+'</span>')+'</td></tr>';});
  h+='</table>';
- var csaH=controlCSA();el('ctl').innerHTML=(mal?'<div class="res" style="color:#b00020">⚠️ '+mal+' grupo(s) con turnos sin profe</div>':'<div class="res" style="color:#1b8a3a">✅ Todos los turnos de clase tienen profe</div>')+h+csaH;
+ var csaH=controlCSA();el('ctl').innerHTML=(mal?'<div class="res" style="color:#b00020">⚠️ '+mal+' grupo(s) con turnos sin profe</div>':'<div class="res" style="color:#1b8a3a">✅ Todos los turnos de clase tienen profe</div>')+h+csaH+totalesHTML(TT,TC,TA,TD);
  el('ctlc').style.display='block';}
+function totalesHTML(TT,TC,TA,TD){
+ var okc=TT===TC,gen=TC+CSA_N,pgen=TA+CSA_P;
+ function c(n,t,col){return '<div style="flex:1;min-width:130px;background:#f3f6fb;border-radius:10px;padding:10px;text-align:center"><div style="font-size:30px;font-weight:700;color:'+(col||'#1f3a5f')+'">'+n+'</div><div style="font-size:14px">'+t+'</div></div>';}
+ return '<div style="margin-top:18px;border-top:3px solid #1f3a5f;padding-top:12px"><div class="res" style="margin:0 0 8px">TOTAL DE LA SEMANA (grupos)</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+
+  c(TT,'turnos de clase')+c(TC,'turnos con profe',okc?'#1b8a3a':'#b00020')+c(TA,'profes asignados')+c(TD,'turnos con 2+ profes','#b26a00')+'</div>'+
+  '<div class="ayuda" style="margin-top:8px">'+(okc?'✅ Todos los turnos de clase tienen profe.':'⚠️ Faltan '+(TT-TC)+' turnos por asignar.')+(TD?' Profes de más por turnos dobles: '+(TA-TC)+'.':'')+'</div>'+
+  '<div class="res" style="margin:12px 0 8px">TOTAL GENERAL (grupos + CSA)</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+
+  c(gen,'turnos con profe')+c(pgen,'profes asignados')+c(CSA_N,'de esos son CSA')+'</div></div>';}
 
+var CSA_N=0,CSA_P=0;
 function controlCSA(){
- var L=[];S.blocks.forEach(function(b){if(!/^CSA\b/i.test(b.g))return;
+ var L=[];CSA_N=0;CSA_P=0;S.blocks.forEach(function(b){if(!/^CSA\b/i.test(b.g))return;
   var e=sinT(b.lbl||''),t=/\(T\)/.test(e)?1:/\(M\)/.test(e)?0:(b.cls[1]&&!b.cls[0]?1:0),c=b.cls[t]||b.cls[1-t]||null;
   if(!c)return;var full=c.partes.filter(function(q){return q.replace(/\W/g,'').length>=2;});
   if(!full.length)return;   // vacío o solo inicial: no cuenta como turno
-  L.push({d:b.d,t:t,g:b.g,c:c,pf:full.join(' - ')});});
+  CSA_N++;CSA_P+=full.length;L.push({d:b.d,t:t,g:b.g,c:c,pf:full.join(' - ')});});
  if(!L.length)return '<div class="res" style="margin-top:18px">CSA (control de seguimiento académico): 0 turnos con profe</div>';
  L.sort(function(a,b){return a.d-b.d||a.t-b.t;});
  var h='<div class="res" style="margin-top:18px">CSA (control de seguimiento académico): '+L.length+(L.length===1?' turno con profe':' turnos con profe')+'</div><table class="ctl"><tr><th>Turno</th><th>Apartado CSA</th><th>Lo que dice la celda</th><th>Profe(s)</th></tr>';
