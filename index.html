@@ -29,7 +29,6 @@ table.ctl{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}tabl
  <input type="text" id="nom" list="nombres" placeholder="Ej: Fran" autocomplete="off">
  <datalist id="nombres"></datalist>
  <div id="chips"></div>
- <label style="font-weight:400;margin-top:12px"><input type="checkbox" id="full"> Mostrar la semana completa (lunes a viernes), con los días libres</label>
  <label>Título de la semana</label>
  <input type="text" id="sem">
  <button id="go">🖼️ Armar mi imagen</button>
@@ -37,6 +36,7 @@ table.ctl{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}tabl
 </div>
 <div class="card" id="vista" style="display:none">
  <b>3.</b> Tu horario
+ <label style="font-weight:700;margin:10px 0 0;display:block"><input type="checkbox" id="full" style="width:20px;height:20px;vertical-align:middle"> Ver la semana completa (lunes a viernes, con los días libres)</label>
  <div><button id="dl">⬇️ Descargar imagen (JPG)</button><button class="sec" id="cp">📋 Copiar imagen</button><button id="sh" style="background:#25a244">💬 Abrir WhatsApp</button><button class="sec" id="sh2">📤 Compartir (menú)</button></div>
  <div id="msg2" class="ayuda"></div><div id="lienzo"></div>
 </div>
@@ -168,14 +168,14 @@ function armar(nombre,semana,completa){
  x.fillStyle='#1f3a5f';x.fillRect(0,0,W,HEAD);x.fillStyle='#fff';x.textBaseline='middle';x.textAlign='left';
  x.font='bold 38px '+FUENTE;x.fillText('Horario de '+nombre,24,HEAD/2-12);x.font='22px '+FUENTE;x.fillStyle='#cfe0f5';x.fillText((semana?semana+'  ·  ':'')+total+(total===1?' turno':' turnos'),24,HEAD/2+22);
  var y0=HEAD;x.textAlign='center';
- for(var ci=0;ci<cols.length;ci++){var d=cols[ci];x.fillStyle='#333';x.fillRect(LW+ci*CW,y0,CW,DH);x.fillStyle='#fff';x.font='bold 24px '+FUENTE;x.fillText(DIAS_T[d],LW+ci*CW+CW/2,y0+DH/2+1);
+ for(var ci=0;ci<cols.length;ci++){var d=cols[ci];x.fillStyle='#333';x.fillRect(LW+ci*CW,y0,CW,DH);x.fillStyle='#fff';x.font='bold 24px '+FUENTE;x.fillText(DIAS_T[d]+((!slots[d][0].length&&!slots[d][1].length)?'  ·  libre':''),LW+ci*CW+CW/2,y0+DH/2+1);
   x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(LW+ci*CW,y0,CW,DH);}
  var y=y0+DH,etq=['MAÑANA','TARDE'];
  for(var t=0;t<2;t++){var h=alturas[t];
   x.fillStyle='#d7e4bd';x.fillRect(0,y,LW,h);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(0,y,LW,h);x.fillStyle='#000';x.font='bold 24px '+FUENTE;x.textAlign='center';x.fillText(etq[t],LW/2,y+h/2);
   for(var ci=0;ci<cols.length;ci++){var d=cols[ci];var cx=LW+ci*CW;x.fillStyle='#f1f2f4';x.fillRect(cx,y,CW,h);
    var its=slots[d][t];
-   if(!its.length){x.fillStyle='#b5b9c1';x.font='22px '+FUENTE;x.textAlign='center';x.fillText('— libre —',cx+CW/2,y+h/2);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(cx,y,CW,h);continue;}
+   if(!its.length){x.fillStyle='#b5b9c1';x.font='22px '+FUENTE;x.textAlign='center';x.fillText((!slots[d][0].length&&!slots[d][1].length)?'— día libre —':'— libre —',cx+CW/2,y+h/2);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(cx,y,CW,h);continue;}
    var usado=GAP,extra;its.forEach(function(it){usado+=it.alto+GAP;});extra=(h-usado)/its.length;
    var yy=y+GAP;
    its.forEach(function(it){var ih=it.alto+extra;
