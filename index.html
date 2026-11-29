@@ -35,7 +35,7 @@ table.ctl{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}tabl
 </div>
 <div class="card" id="vista" style="display:none">
  <b>3.</b> Tu horario
- <div><button id="dl">⬇️ Descargar imagen (JPG)</button><button class="sec" id="cp">📋 Copiar imagen</button><button class="sec" id="sh" style="display:none">📤 Compartir</button></div>
+ <div><button id="dl">⬇️ Descargar imagen (JPG)</button><button class="sec" id="cp">📋 Copiar imagen</button><button id="sh" style="background:#25a244">💬 Mandar por WhatsApp</button></div>
  <div id="msg2" class="ayuda"></div><div id="lienzo"></div>
 </div>
 <div class="ayuda" style="text-align:center;padding:10px">Todo se hace en tu dispositivo: el Excel no se sube a ningún lado.</div>
@@ -221,12 +221,17 @@ function generar(){var nombre=el('nom').value.trim();if(!nombre){el('msg').inner
  var res=armar(nombre,el('sem').value.trim());CANVAS=res.cv;
  if(!res.total){el('msg').innerHTML='<span class="err">No tenés turnos esta semana.</span>';}
  var cont=el('lienzo');cont.innerHTML='';var img=new Image();img.src=CANVAS.toDataURL('image/png');cont.appendChild(img);
- el('vista').style.display='block';el('sh').style.display=(navigator.canShare&&navigator.share)?'inline-block':'none';
+ el('vista').style.display='block';
  el('vista').scrollIntoView({behavior:'smooth'});}
 el('go').onclick=generar;el('nom').onkeydown=function(e){if(e.key==='Enter')generar();};
 function nombreImg(){return 'horario-'+sinT(el('nom').value).toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.jpg';}
 function aJpg(cb){CANVAS.toBlob(cb,'image/jpeg',0.93);}
 el('dl').onclick=function(){if(!CANVAS)return;aJpg(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombreImg();document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},500);});};
-el('sh').onclick=function(){if(!CANVAS)return;aJpg(function(b){var f=new File([b],nombreImg(),{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Mi horario'}).catch(function(){});else el('msg').textContent='Tu navegador no deja compartir directo: usá Descargar.';});};
+el('sh').onclick=function(){if(!CANVAS)return;aJpg(function(b){var f=new File([b],nombreImg(),{type:'image/jpeg'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Mi horario'}).catch(function(){});return;}
+ // compu: copia la imagen y abre WhatsApp para elegir el contacto; ahí se pega con Ctrl+V
+ CANVAS.toBlob(function(p){var abrir=function(msg){el('msg2').textContent=msg;window.open('https://wa.me/?text='+encodeURIComponent('Mi horario de la semana'),'_blank');};
+  try{navigator.clipboard.write([new ClipboardItem({'image/png':p})]).then(function(){abrir('✅ Imagen copiada. En WhatsApp elegí el contacto y pegá (Ctrl+V).');},function(){abrir('No pude copiar: bajá la imagen con Descargar y adjuntala en WhatsApp.');});}
+  catch(e){abrir('No pude copiar: bajá la imagen con Descargar y adjuntala en WhatsApp.');}},'image/png');});};
 el('cp').onclick=function(){if(!CANVAS)return;try{CANVAS.toBlob(function(b){navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(function(){el('msg2').textContent='✅ Imagen copiada. Pegala en WhatsApp (Ctrl+V).';},function(){el('msg2').textContent='No se pudo copiar. Usá Descargar.';});},'image/png');}catch(e){el('msg2').textContent='Tu navegador no deja copiar. Usá Descargar.';}};
 </script></body></html>
