@@ -35,7 +35,7 @@ table.ctl{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}tabl
 </div>
 <div class="card" id="vista" style="display:none">
  <b>3.</b> Tu horario
- <div><button id="dl">⬇️ Descargar imagen (JPG)</button><button class="sec" id="cp">📋 Copiar imagen</button><button id="sh" style="background:#25a244">💬 Mandar por WhatsApp</button></div>
+ <div><button id="dl">⬇️ Descargar imagen (JPG)</button><button class="sec" id="cp">📋 Copiar imagen</button><button id="sh" style="background:#25a244">💬 Abrir WhatsApp</button><button class="sec" id="sh2">📤 Compartir (menú)</button></div>
  <div id="msg2" class="ayuda"></div><div id="lienzo"></div>
 </div>
 <div class="ayuda" style="text-align:center;padding:10px">Todo se hace en tu dispositivo: el Excel no se sube a ningún lado.</div>
@@ -101,6 +101,7 @@ function parseCelda(cell){
  else if(kind!=='S'){var m2=t.match(/(?:\.\s+|\s-\s+|\s{2,})([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)\s*$/);
   if(m2){var pw=m2[1].trim().split(/\s+/);while(pw.length&&STOP.test(pw[0]))pw.shift();m2[1]=pw.join(' ');}
   if(m2&&m2[1]){prof=m2[1].trim();cuerpo=t.slice(0,m2.index+(t.slice(m2.index).match(/^\.\s+/)?1:0)).trim();}}
+ if(!prof){var m3=t.match(/\s{2,}([A-ZÁÉÍÓÚÑ])\s*$/);if(m3){prof=m3[1];cuerpo=t.slice(0,m3.index).trim();}}
  var partes=prof?prof.split(/\s+-\s+|\s*[,\/&+]\s*|\s+y\s+/).map(function(x){return x.trim();}).filter(function(x){return x;}):[];
  return {txt:cuerpo.replace(/\s+/g,' '),prof:prof.replace(/\s+/g,' '),partes:partes,kind:kind,fill:relleno(cell)};}
 function analizar(wb){
@@ -115,7 +116,7 @@ function analizar(wb){
   var below=get(R+1,C);if(!below)return;var d=diaIdx(below.v);if(d<0)return;
   var b={g:t.replace(/\s+/g,' '),d:d,fillT:relleno(tc),fillD:relleno(below),cls:[null,null]};
   b.raw=[get(R+2,C),get(R+3,C)];for(var k=0;k<2;k++){var x=b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!S.nombres[key])S.nombres[key]=q;});}}}
-  if(b.cls[0]||b.cls[1])S.blocks.push(b);});});
+  b.lbl=String(below.v||'');b.titulo=String(tc.v||'').replace(/\s+/g,' ').trim();if(b.cls[0]||b.cls[1]||/^CSA\b/i.test(b.g))S.blocks.push(b);});});
  // segunda pasada: nombres conocidos al final de la celda (ej: "... esenciales Areco - Ariana")
  var conocidos=Object.keys(S.nombres).map(function(k){return S.nombres[k];}).filter(function(n){return n.length>=3&&!/^Ejemplos/i.test(n);});
  conocidos.slice().forEach(function(n){var m=n.match(/^(\S{3,}) [A-Z]$/);if(m&&conocidos.indexOf(m[1])<0)conocidos.push(m[1]);});
@@ -201,8 +202,20 @@ function controlGrupos(){
  ks.forEach(function(k){var o=G[k],ok=o.sin.length===0&&o.t>0;if(!ok&&o.t>0)mal++;
   h+='<tr class="'+(ok||!o.t?'ok':'mal')+'"><td>'+o.g+'</td><td>'+o.t+'</td><td>'+o.con+'</td><td>'+o.asig+'</td><td>'+(o.dos||'')+'</td><td>'+(!o.t?'<span class="det">solo tareas</span>':ok?'✅':'⚠️ sin profe: <span class="det">'+o.sin.join(', ')+'</span>')+'</td></tr>';});
  h+='</table>';
- el('ctl').innerHTML=(mal?'<div class="res" style="color:#b00020">⚠️ '+mal+' grupo(s) con turnos sin profe</div>':'<div class="res" style="color:#1b8a3a">✅ Todos los turnos de clase tienen profe</div>')+h;
+ var csaH=controlCSA();el('ctl').innerHTML=(mal?'<div class="res" style="color:#b00020">⚠️ '+mal+' grupo(s) con turnos sin profe</div>':'<div class="res" style="color:#1b8a3a">✅ Todos los turnos de clase tienen profe</div>')+h+csaH;
  el('ctlc').style.display='block';}
+
+function controlCSA(){
+ var L=[];S.blocks.forEach(function(b){if(!/^CSA\b/i.test(b.g))return;
+  var e=sinT(b.lbl||''),t=/\(T\)/.test(e)?1:/\(M\)/.test(e)?0:(b.cls[1]&&!b.cls[0]?1:0),c=b.cls[t]||b.cls[1-t]||null;
+  if(!c)return;var full=c.partes.filter(function(q){return q.replace(/\W/g,'').length>=2;});
+  if(!full.length)return;   // vacío o solo inicial: no cuenta como turno
+  L.push({d:b.d,t:t,g:b.g,c:c,pf:full.join(' - ')});});
+ if(!L.length)return '<div class="res" style="margin-top:18px">CSA (control de seguimiento académico): 0 turnos con profe</div>';
+ L.sort(function(a,b){return a.d-b.d||a.t-b.t;});
+ var h='<div class="res" style="margin-top:18px">CSA (control de seguimiento académico): '+L.length+(L.length===1?' turno con profe':' turnos con profe')+'</div><table class="ctl"><tr><th>Turno</th><th>Apartado CSA</th><th>Lo que dice la celda</th><th>Profe(s)</th></tr>';
+ L.forEach(function(x){h+='<tr class="ok"><td>'+DIA_C[x.d]+(x.t?' tarde':' mañana')+'</td><td>'+x.g+'</td><td style="text-align:left">'+x.c.txt+'</td><td>'+x.pf+'</td></tr>';});
+ return h+'</table>';}
 // ---------- pantalla ----------
 function listoNombres(){var ks=Object.keys(S.nombres).sort(function(a,b){return S.nombres[a].localeCompare(S.nombres[b],'es');});
  el('nombres').innerHTML=ks.map(function(k){return '<option value="'+S.nombres[k].replace(/"/g,'&quot;')+'">';}).join('');
@@ -227,11 +240,13 @@ el('go').onclick=generar;el('nom').onkeydown=function(e){if(e.key==='Enter')gene
 function nombreImg(){return 'horario-'+sinT(el('nom').value).toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.jpg';}
 function aJpg(cb){CANVAS.toBlob(cb,'image/jpeg',0.93);}
 el('dl').onclick=function(){if(!CANVAS)return;aJpg(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombreImg();document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},500);});};
-el('sh').onclick=function(){if(!CANVAS)return;aJpg(function(b){var f=new File([b],nombreImg(),{type:'image/jpeg'});
- if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Mi horario'}).catch(function(){});return;}
- // compu: copia la imagen y abre WhatsApp para elegir el contacto; ahí se pega con Ctrl+V
- CANVAS.toBlob(function(p){var abrir=function(msg){el('msg2').textContent=msg;window.open('https://wa.me/?text='+encodeURIComponent('Mi horario de la semana'),'_blank');};
-  try{navigator.clipboard.write([new ClipboardItem({'image/png':p})]).then(function(){abrir('✅ Imagen copiada. En WhatsApp elegí el contacto y pegá (Ctrl+V).');},function(){abrir('No pude copiar: bajá la imagen con Descargar y adjuntala en WhatsApp.');});}
-  catch(e){abrir('No pude copiar: bajá la imagen con Descargar y adjuntala en WhatsApp.');}},'image/png');});};
+el('sh').onclick=function(){if(!CANVAS)return;
+ // copia la imagen (dentro del toque, para que el navegador lo permita) y abre WhatsApp directo; ahí se pega
+ var url='whatsapp://send?text=';
+ var abrir=function(ok){el('msg2').textContent=ok?'✅ Imagen copiada. En WhatsApp elegí el contacto, tocá el cuadro de mensaje y pegá la imagen.':'No pude copiar la imagen: usá Descargar y adjuntala en WhatsApp.';setTimeout(function(){window.location.href=url;},250);};
+ try{var pr=new Promise(function(res){CANVAS.toBlob(res,'image/png');});
+  navigator.clipboard.write([new ClipboardItem({'image/png':pr})]).then(function(){abrir(true);},function(){abrir(false);});}
+ catch(e){abrir(false);}};
+el('sh2').onclick=function(){if(!CANVAS)return;aJpg(function(b){var f=new File([b],nombreImg(),{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Mi horario'}).catch(function(){});else el('msg2').textContent='Tu navegador no tiene menú de compartir: usá Descargar.';});};
 el('cp').onclick=function(){if(!CANVAS)return;try{CANVAS.toBlob(function(b){navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(function(){el('msg2').textContent='✅ Imagen copiada. Pegala en WhatsApp (Ctrl+V).';},function(){el('msg2').textContent='No se pudo copiar. Usá Descargar.';});},'image/png');}catch(e){el('msg2').textContent='Tu navegador no deja copiar. Usá Descargar.';}};
 </script></body></html>
