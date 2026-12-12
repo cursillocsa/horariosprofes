@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mi horario del cursillo</title>
+<!-- Horario profes · versión con turno NOCHE (poli) -->
 <style>
 *{box-sizing:border-box}body{font-family:Calibri,Carlito,Arial,sans-serif;margin:0;background:#f3f4f7;color:#1c1c1c}
 header{background:#1f3a5f;color:#fff;padding:14px 18px;font-size:20px;font-weight:700}
@@ -105,7 +106,13 @@ function parseCelda(cell){
   if(m2&&m2[1]){prof=m2[1].trim();cuerpo=t.slice(0,m2.index+(t.slice(m2.index).match(/^\.\s+/)?1:0)).trim();}}
  if(!prof){var m3=t.match(/\s{2,}([A-ZÁÉÍÓÚÑ])\s*$/);if(m3){prof=m3[1];cuerpo=t.slice(0,m3.index).trim();}}
  var partes=prof?prof.split(/\s+-\s+|\s*[,\/&+]\s*|\s+y\s+/).map(function(x){return x.trim();}).filter(function(x){return x;}):[];
- return {txt:cuerpo.replace(/\s+/g,' '),prof:prof.replace(/\s+/g,' '),partes:partes,kind:kind,fill:relleno(cell)};}
+ return {txt:cuerpo.replace(/\s+/g,' '),prof:prof.replace(/\s+/g,' '),partes:partes,kind:kind,virt:/^VIRTUAL\b/.test(n),fill:relleno(cell)};}
+var BANDA=/^(MA[ÑN]ANA|TARDE|NOCHE)$/;
+// ¿este bloque tiene fila NOCHE? Busca hacia la izquierda la columna de etiquetas (MAÑANA/TARDE/NOCHE) y mira si ahí dice NOCHE debajo de la tarde
+function hayNoche(get,R,C){for(var x=C-1;x>=0&&x>=C-9;x--){var hallo=false,noche=false;
+  for(var r=R+1;r<=R+4;r++){var c=get(r,x);if(c&&BANDA.test(sinT(c.v))){hallo=true;if(r===R+4&&sinT(c.v)==='NOCHE')noche=true;}}
+  if(hallo)return noche;}
+ return false;}
 function analizar(wb){
  S={wb:wb,tema:temaColores(wb),blocks:[],nombres:{}};
  var nom=wb.SheetNames.filter(function(s){return /HORARIO/i.test(s);})[0]||wb.SheetNames[0],ws=wb.Sheets[nom],cells={};
@@ -116,8 +123,8 @@ function analizar(wb){
  Object.keys(cells).forEach(function(rr){Object.keys(cells[rr]).forEach(function(cc){var R=+rr,C=+cc,tc=cells[R][C],t=String(tc.v==null?'':tc.v).trim();
   if(!t||diaIdx(t)>=0||/^(MA[ÑN]ANA|TARDE|NOCHE)$/i.test(t))return;
   var below=get(R+1,C);if(!below)return;var d=diaIdx(below.v);if(d<0)return;
-  var b={g:t.replace(/\s+/g,' '),d:d,fillT:relleno(tc),fillD:relleno(below),cls:[null,null]};
-  b.raw=[get(R+2,C),get(R+3,C)];for(var k=0;k<2;k++){var x=b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!S.nombres[key])S.nombres[key]=q;});}}}
+  var b={g:t.replace(/\s+/g,' '),d:d,fillT:relleno(tc),fillD:relleno(below),cls:[null,null,null]};
+  b.raw=[get(R+2,C),get(R+3,C),hayNoche(get,R,C)?get(R+4,C):null];for(var k=0;k<3;k++){var x=b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!S.nombres[key])S.nombres[key]=q;});}}}
   b.lbl=String(below.v||'');b.titulo=String(tc.v||'').replace(/\s+/g,' ').trim();if(b.cls[0]||b.cls[1]||/^CSA\b/i.test(b.g))S.blocks.push(b);});});
  // segunda pasada: nombres conocidos al final de la celda (ej: "... esenciales Areco - Ariana")
  var conocidos=Object.keys(S.nombres).map(function(k){return S.nombres[k];}).filter(function(n){return n.length>=3&&!/^Ejemplos/i.test(n);});
@@ -125,7 +132,7 @@ function analizar(wb){
  conocidos.sort(function(a,b){return b.length-a.length;});
  var alt=conocidos.map(function(n){return n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|');
  if(alt){KN=new RegExp('(?:^|[\\s.,;:])((?:'+alt+')(?:\\s[A-Z])?(?:\\s*(?:-|,|&|\\+|\\sy\\s)\\s*(?:'+alt+')(?:\\s[A-Z])?)*)\\s*$');
-  S.blocks.forEach(function(b){for(var k=0;k<2;k++){var x=b.raw&&b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!S.nombres[key])S.nombres[key]=q;});}}}});}
+  S.blocks.forEach(function(b){for(var k=0;k<3;k++){var x=b.raw&&b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!S.nombres[key])S.nombres[key]=q;});}}}});}
  // unificar nombres mal escritos (ej: Kjail / Kjial): distancia 1 (con letras cambiadas de lugar)
  function dl(a,b){a=a.toLowerCase();b=b.toLowerCase();var d=[],i,j;for(i=0;i<=a.length;i++)d[i]=[i];for(j=0;j<=b.length;j++)d[0][j]=j;
   for(i=1;i<=a.length;i++)for(j=1;j<=b.length;j++){var c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);}return d[a.length][b.length];}
@@ -152,34 +159,40 @@ function lineasItem(m,it,ancho,FS){
   cand.forEach(function(q,j){m.font=(q.b?'bold ':'')+FS+'px '+FUENTE;w+=m.measureText((j?' ':'')+q.p).width;});
   if(w>ancho&&act.length){lineas.push(act);act=[{p:p,b:i<negHasta}];}else act=cand;});
  if(act.length)lineas.push(act);return lineas;}
+function unirGrupos(gs){var p=gs.map(function(g){var m=g.match(/^(.*?)(\d+)\s*$/);return m?[m[1],m[2]]:[g,''];});var pre=p[0][0];if(p.every(function(q){return q[0]===pre&&q[1];}))return (pre+p.map(function(q){return q[1];}).join(' · ')).trim();return gs.join(' + ');}
 function armar(nombre,semana,completa){
- var key=sinT(nombre),slots=[];for(var d=0;d<7;d++)slots.push([[],[]]);var total=0;
- S.blocks.forEach(function(b){for(var t=0;t<2;t++){var c=b.cls[t];if(!c||!c.partes.some(function(q){return sinT(q)===key;}))continue;slots[b.d][t].push({b:b,c:c});total++;}});
- var maxD=4;for(var d=5;d<7;d++)if(slots[d][0].length||slots[d][1].length)maxD=d;
- var cols=[];for(var d0=0;d0<7;d0++){if(completa?d0<=maxD:(slots[d0][0].length||slots[d0][1].length))cols.push(d0);}if(!cols.length)for(var d1=0;d1<=maxD;d1++)cols.push(d1);
+ var key=sinT(nombre),slots=[];for(var d=0;d<7;d++)slots.push([[],[],[]]);var total=0;
+ S.blocks.forEach(function(b){for(var t=0;t<3;t++){var c=b.cls[t];if(!c||!c.partes.some(function(q){return sinT(q)===key;}))continue;slots[b.d][t].push({b:b,c:c});total++;}});
+  // una clase virtual igual (mismo texto) de un profe en varios grupos a la misma hora = una sola tarjeta
+  for(var dm=0;dm<7;dm++)for(var tm=0;tm<3;tm++){var L0=slots[dm][tm],vistos={},L1=[];L0.forEach(function(it){if(!it.c.virt){L1.push(it);return;}var kk=it.c.txt;if(vistos[kk]){vistos[kk].gs.push(it.b.g);return;}it.gs=[it.b.g];vistos[kk]=it;L1.push(it);});L1.forEach(function(it){if(it.gs&&it.gs.length>1){it.tituloG=unirGrupos(it.gs);}});slots[dm][tm]=L1;}
+  total=0;for(var dt=0;dt<7;dt++)for(var tt=0;tt<3;tt++)total+=slots[dt][tt].length;
+  var nT=2;for(var dn=0;dn<7;dn++)if(slots[dn][2].length)nT=3;   // la franja NOCHE solo aparece si este profe tiene noche
+  function vacio(d){return !slots[d][0].length&&!slots[d][1].length&&!slots[d][2].length;}
+ var maxD=4;for(var d=5;d<7;d++)if(!vacio(d))maxD=d;
+ var cols=[];for(var d0=0;d0<7;d0++){if(completa?d0<=maxD:!vacio(d0))cols.push(d0);}if(!cols.length)for(var d1=0;d1<=maxD;d1++)cols.push(d1);
  var CW=380,LW=140,PAD=14,LH=27,FS=22,STR=38,HEAD=84,DH=48,GAP=8;
  var m=document.createElement('canvas').getContext('2d');
  function medir(it){it.L=lineasItem(m,it,CW-2*PAD-6,FS);it.bloque=it.L.length*LH+(it.c.prof?LH+8:0);it.alto=STR+6+PAD*2+it.bloque;}
- var alturas=[0,0];
- for(var t=0;t<2;t++){var mx=130;for(var ci0=0;ci0<cols.length;ci0++){var d=cols[ci0];var h=GAP;slots[d][t].forEach(function(it){medir(it);h+=it.alto+GAP;});mx=Math.max(mx,h);}alturas[t]=mx;}
- var W=Math.max(LW+cols.length*CW,700),H=HEAD+DH+alturas[0]+alturas[1]+4,esc=Math.min(3,Math.sqrt(14e6/(W*H)));
+ var alturas=[0,0,0];
+ for(var t=0;t<nT;t++){var mx=130;for(var ci0=0;ci0<cols.length;ci0++){var d=cols[ci0];var h=GAP;slots[d][t].forEach(function(it){medir(it);h+=it.alto+GAP;});mx=Math.max(mx,h);}alturas[t]=mx;}
+ var W=Math.max(LW+cols.length*CW,700),H=HEAD+DH+alturas[0]+alturas[1]+(nT===3?alturas[2]:0)+4,esc=Math.min(3,Math.sqrt(14e6/(W*H)));
  var cv=document.createElement('canvas');cv.width=Math.round(W*esc);cv.height=Math.round(H*esc);var x=cv.getContext('2d');x.scale(esc,esc);
  x.fillStyle='#ffffff';x.fillRect(0,0,W,H);
  x.fillStyle='#1f3a5f';x.fillRect(0,0,W,HEAD);x.fillStyle='#fff';x.textBaseline='middle';x.textAlign='left';
  x.font='bold 38px '+FUENTE;x.fillText('Horario de '+nombre,24,HEAD/2-12);x.font='22px '+FUENTE;x.fillStyle='#cfe0f5';x.fillText((semana?semana+'  ·  ':'')+total+(total===1?' turno':' turnos'),24,HEAD/2+22);
  var y0=HEAD;x.textAlign='center';
- for(var ci=0;ci<cols.length;ci++){var d=cols[ci];x.fillStyle='#333';x.fillRect(LW+ci*CW,y0,CW,DH);x.fillStyle='#fff';x.font='bold 24px '+FUENTE;x.fillText(DIAS_T[d]+((!slots[d][0].length&&!slots[d][1].length)?'  ·  libre':''),LW+ci*CW+CW/2,y0+DH/2+1);
+ for(var ci=0;ci<cols.length;ci++){var d=cols[ci];x.fillStyle='#333';x.fillRect(LW+ci*CW,y0,CW,DH);x.fillStyle='#fff';x.font='bold 24px '+FUENTE;x.fillText(DIAS_T[d]+(vacio(d)?'  ·  libre':''),LW+ci*CW+CW/2,y0+DH/2+1);
   x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(LW+ci*CW,y0,CW,DH);}
- var y=y0+DH,etq=['MAÑANA','TARDE'];
- for(var t=0;t<2;t++){var h=alturas[t];
-  x.fillStyle='#d7e4bd';x.fillRect(0,y,LW,h);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(0,y,LW,h);x.fillStyle='#000';x.font='bold 24px '+FUENTE;x.textAlign='center';x.fillText(etq[t],LW/2,y+h/2);
+ var y=y0+DH,etq=['MAÑANA','TARDE','NOCHE'];
+  for(var t=0;t<nT;t++){var h=alturas[t];
+   x.fillStyle=t===2?'#c9d3e6':'#d7e4bd';x.fillRect(0,y,LW,h);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(0,y,LW,h);x.fillStyle='#000';x.font='bold 24px '+FUENTE;x.textAlign='center';x.fillText(etq[t],LW/2,y+h/2);
   for(var ci=0;ci<cols.length;ci++){var d=cols[ci];var cx=LW+ci*CW;x.fillStyle='#f1f2f4';x.fillRect(cx,y,CW,h);
    var its=slots[d][t];
-   if(!its.length){x.fillStyle='#b5b9c1';x.font='22px '+FUENTE;x.textAlign='center';x.fillText((!slots[d][0].length&&!slots[d][1].length)?'— día libre —':'— libre —',cx+CW/2,y+h/2);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(cx,y,CW,h);continue;}
+   if(!its.length){x.fillStyle='#b5b9c1';x.font='22px '+FUENTE;x.textAlign='center';x.fillText(vacio(d)?'— día libre —':'— libre —',cx+CW/2,y+h/2);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(cx,y,CW,h);continue;}
    var usado=GAP,extra;its.forEach(function(it){usado+=it.alto+GAP;});extra=(h-usado)/its.length;
    var yy=y+GAP;
    its.forEach(function(it){var ih=it.alto+extra;
-    x.fillStyle=it.b.fillT;x.fillRect(cx+GAP/2,yy,CW-GAP,STR);x.fillStyle=esOscuro(it.b.fillT)?'#fff':'#000';x.font='bold 21px '+FUENTE;x.textAlign='center';x.fillText(it.b.g,cx+CW/2,yy+STR/2+1);
+    x.fillStyle=it.b.fillT;x.fillRect(cx+GAP/2,yy,CW-GAP,STR);x.fillStyle=esOscuro(it.b.fillT)?'#fff':'#000';x.font='bold 21px '+FUENTE;x.textAlign='center';x.fillText(it.tituloG||it.b.g,cx+CW/2,yy+STR/2+1);
     x.fillStyle=it.b.fillD;x.fillRect(cx+GAP/2,yy+STR,CW-GAP,6);
     x.fillStyle=it.c.fill;x.fillRect(cx+GAP/2,yy+STR+6,CW-GAP,ih-STR-6);
     x.fillStyle=esOscuro(it.c.fill)?'#fff':'#000';
@@ -192,14 +205,14 @@ function armar(nombre,semana,completa){
   y+=h;}
  return {cv:cv,total:total};}
 // ---------- control ----------
-var DIA_C=['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'];
+var DIA_C=['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'],TURNO_L=['M','T','N'],TURNO_N=['mañana','tarde','noche'];
 function clavesGrupo(g){var m=sinT(g).match(/^(.*?)(\d+)\s*$/);return m?[m[1],parseInt(m[2],10)]:[sinT(g),0];}
 function controlGrupos(){
  var G={};
  S.blocks.forEach(function(b){if(/^CSA\b/i.test(b.g))return;var k=sinT(b.g);var o=G[k]||(G[k]={g:b.g,t:0,con:0,sin:[],dos:0,tareas:0,asig:0});
-  for(var i=0;i<2;i++){var c=b.cls[i];if(!c)continue;
-   if(c.kind==='S'){o.tareas++;continue;}
-   o.t++;if(c.partes.length){o.con++;o.asig+=c.partes.length;if(c.partes.length>1)o.dos++;}else o.sin.push(DIA_C[b.d]+(i?' T':' M'));}});
+     for(var i=0;i<3;i++){var c=b.cls[i];if(!c)continue;
+    if(c.kind==='S'){o.tareas++;continue;}
+    o.t++;if(c.partes.length){o.con++;o.asig+=c.partes.length;if(c.partes.length>1)o.dos++;}else o.sin.push(DIA_C[b.d]+' '+TURNO_L[i]);}});
  var ks=Object.keys(G).sort(function(a,b){var x=clavesGrupo(G[a].g),y=clavesGrupo(G[b].g);return x[0]<y[0]?-1:x[0]>y[0]?1:x[1]-y[1];});
  var mal=0,TT=0,TC=0,TA=0,TD=0,h='<table class="ctl"><tr><th>Grupo</th><th>Turnos de clase</th><th>Turnos con profe</th><th>Profes asignados</th><th>Turnos con 2+ profes</th><th>Estado</th></tr>';
  ks.forEach(function(k){var o=G[k],ok=o.sin.length===0&&o.t>0;TT+=o.t;TC+=o.con;TA+=o.asig;TD+=o.dos;if(!ok&&o.t>0)mal++;
@@ -231,15 +244,17 @@ function controlCSA(){
 
 function dobleTurno(){
  var M={};
- S.blocks.forEach(function(b){for(var t=0;t<2;t++){var c=b.cls[t];if(!c||c.kind==='S')continue;
-  c.partes.forEach(function(q){var k=sinT(q);if(k.replace(/\W/g,'').length<2)return;var id=k+'|'+b.d+'|'+t;var o=M[id]||(M[id]={n:q,d:b.d,t:t,g:[]});if(o.g.indexOf(b.g)<0)o.g.push(b.g);});}});
- var L=Object.keys(M).map(function(k){return M[k];}).filter(function(o){return o.g.length>1;});
+ S.blocks.forEach(function(b){for(var t=0;t<3;t++){var c=b.cls[t];if(!c||c.kind==='S')continue;
+   c.partes.forEach(function(q){var k=sinT(q);if(k.replace(/\W/g,'').length<2)return;var id=k+'|'+b.d+'|'+t;var o=M[id]||(M[id]={n:q,d:b.d,t:t,g:[],v:0,tx:{}});if(o.g.indexOf(b.g)<0){o.g.push(b.g);if(c.virt)o.v++;o.tx[c.txt]=1;}});}});
+ var T=Object.keys(M).map(function(k){return M[k];}).filter(function(o){return o.g.length>1;});
+  var comp=T.filter(function(o){return o.v===o.g.length&&Object.keys(o.tx).length===1;}),L=T.filter(function(o){return comp.indexOf(o)<0;});
+  var infoV=comp.length?'<div class="ayuda" style="margin-top:10px">ℹ️ Clases virtuales compartidas (mismo profe y misma clase para varios grupos; no cuentan como doble turno): '+comp.map(function(o){return o.n+' · '+DIA_C[o.d]+' '+TURNO_N[o.t]+' ('+unirGrupos(o.g)+')';}).join('; ')+'</div>':'';
  L.sort(function(a,b){return a.n.localeCompare(b.n,'es')||a.d-b.d||a.t-b.t;});
  var box=el('dblc');box.style.display='block';
- if(!L.length){box.innerHTML='<div class="res" style="color:#1b8a3a;margin:0">✅ Nadie tiene doble turno</div>';box.style.border='';return;}
+ if(!L.length){box.innerHTML='<div class="res" style="color:#1b8a3a;margin:0">✅ Nadie tiene doble turno</div>'+infoV;box.style.border='';return;}
  box.style.border='2px solid #d11a1a';
  box.innerHTML='<div class="res" style="color:#b00020;margin:0">⚠️ '+L.length+(L.length===1?' profe con doble turno':' casos de doble turno')+'</div><table class="ctl"><tr><th>Profe</th><th>Cuándo</th><th>Grupos a la misma hora</th></tr>'+
-  L.map(function(o){return '<tr class="mal"><td>'+o.n+'</td><td>'+DIA_C[o.d]+(o.t?' tarde':' mañana')+'</td><td style="text-align:left">'+o.g.join(' + ')+'</td></tr>';}).join('')+'</table>';}
+  L.map(function(o){return '<tr class="mal"><td>'+o.n+'</td><td>'+DIA_C[o.d]+' '+TURNO_N[o.t]+'</td><td style="text-align:left">'+o.g.join(' + ')+'</td></tr>';}).join('')+'</table>'+infoV;}
 // ---------- pantalla ----------
 function listoNombres(){var ks=Object.keys(S.nombres).sort(function(a,b){return S.nombres[a].localeCompare(S.nombres[b],'es');});
  el('nombres').innerHTML=ks.map(function(k){return '<option value="'+S.nombres[k].replace(/"/g,'&quot;')+'">';}).join('');
