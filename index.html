@@ -100,7 +100,7 @@ function parseCelda(cell){
  var n=sinT(t),kind=/^(TAREA|DESCANSO|TERMINAR|REPASAR|TEST VIRTUAL)/.test(n)?'S':(/\bEXAMEN\b/.test(n.replace(/PRE[\s-]*EXAMEN/g,''))?'E':'C');
  var prof='',cuerpo=t,m=t.match(/\s{3,}([^\s].*?)\s*$/),mk=KN?t.match(KN):null,mj=t.match(/^(.*?)[\s.]+(JOS[EÉ]\s+S)\.?\s*$/i);
  if(mj){prof='José Castellano';cuerpo=mj[1].trim();}
-  else if(mk&&mk[1]&&(!m||mk.index<=m.index)){prof=mk[1].trim();cuerpo=t.slice(0,mk.index).trim();}
+  else if(mk&&mk[1]&&(!m||mk.index<=m.index||(m[1].length>mk[1].length&&m[1].slice(-mk[1].length)===mk[1]))){prof=mk[1].trim();cuerpo=t.slice(0,mk.index).trim().replace(/\s+-$/,'');}
  else if(m&&m[1].length<=30){prof=m[1].trim();cuerpo=t.slice(0,m.index).trim();}
  else if(kind!=='S'){var m2=t.match(/(?:\.\s+|\s-\s+|\s{2,})([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)\s*$/);
   if(m2){var pw=m2[1].trim().split(/\s+/);while(pw.length&&STOP.test(pw[0]))pw.shift();m2[1]=pw.join(' ');}
@@ -125,7 +125,7 @@ function analizar(wb){
   if(!t||diaIdx(t)>=0||/^(MA[ÑN]ANA|TARDE|NOCHE)$/i.test(t))return;
   var below=get(R+1,C);if(!below)return;var d=diaIdx(below.v);if(d<0)return;
   var b={g:t.replace(/\s+/g,' '),d:d,fillT:relleno(tc),fillD:relleno(below),cls:[null,null,null]};
-  b.raw=[get(R+2,C),get(R+3,C),hayNoche(get,R,C)?get(R+4,C):null];for(var k=0;k<3;k++){var x=b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!S.nombres[key])S.nombres[key]=q;});}}}
+  b.raw=[get(R+2,C),get(R+3,C),hayNoche(get,R,C)?get(R+4,C):null];for(var k=0;k<3;k++){var x=b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!STOP.test(key)&&!S.nombres[key])S.nombres[key]=q;});}}}
   b.lbl=String(below.v||'');b.titulo=String(tc.v||'').replace(/\s+/g,' ').trim();if(b.cls[0]||b.cls[1]||/^CSA\b/i.test(b.g))S.blocks.push(b);});});
  // segunda pasada: nombres conocidos al final de la celda (ej: "... esenciales Areco - Ariana")
  var conocidos=Object.keys(S.nombres).map(function(k){return S.nombres[k];}).filter(function(n){return n.length>=3&&!/^Ejemplos/i.test(n);});
@@ -133,7 +133,7 @@ function analizar(wb){
  conocidos.sort(function(a,b){return b.length-a.length;});
  var alt=conocidos.map(function(n){return n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|');
  if(alt){KN=new RegExp('(?:^|[\\s.,;:])((?:'+alt+')(?:\\s[A-Z])?(?:\\s*(?:-|,|&|\\+|\\sy\\s)\\s*(?:'+alt+')(?:\\s[A-Z])?)*)\\s*$');
-  S.blocks.forEach(function(b){for(var k=0;k<3;k++){var x=b.raw&&b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!S.nombres[key])S.nombres[key]=q;});}}}});}
+  S.blocks.forEach(function(b){for(var k=0;k<3;k++){var x=b.raw&&b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!STOP.test(key)&&!S.nombres[key])S.nombres[key]=q;});}}}});}
  // unificar nombres mal escritos (ej: Kjail / Kjial): distancia 1 (con letras cambiadas de lugar)
  function dl(a,b){a=a.toLowerCase();b=b.toLowerCase();var d=[],i,j;for(i=0;i<=a.length;i++)d[i]=[i];for(j=0;j<=b.length;j++)d[0][j]=j;
   for(i=1;i<=a.length;i++)for(j=1;j<=b.length;j++){var c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);}return d[a.length][b.length];}
