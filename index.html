@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mi horario del cursillo</title>
-<!-- Horario profes · versión con turno NOCHE (poli) -->
+<!-- Horario profes · versión con turno NOCHE (poli) + virtuales compartidas + José S = José Castellano -->
 <style>
 *{box-sizing:border-box}body{font-family:Calibri,Carlito,Arial,sans-serif;margin:0;background:#f3f4f7;color:#1c1c1c}
 header{background:#1f3a5f;color:#fff;padding:14px 18px;font-size:20px;font-weight:700}
@@ -97,9 +97,10 @@ var STOP=/^(Ejemplos|Aplicacion|Ejercicios?|Examen|Teoria|Repaso|Capitulo|Rectas
 var KN=null;
 function parseCelda(cell){
  var t=String(cell.v==null?'':cell.v).replace(/\r/g,'').replace(/ /g,' ').trim();if(!t)return null;
- var n=sinT(t),kind=/^(TAREA|DESCANSO|TERMINAR EJERCICIOS|TEST VIRTUAL)/.test(n)?'S':(/\bEXAMEN\b/.test(n.replace(/PRE[\s-]*EXAMEN/g,''))?'E':'C');
- var prof='',cuerpo=t,m=t.match(/\s{3,}([^\s].*?)\s*$/),mk=KN?t.match(KN):null;
- if(mk&&mk[1]&&(!m||mk.index<=m.index)){prof=mk[1].trim();cuerpo=t.slice(0,mk.index).trim();}
+ var n=sinT(t),kind=/^(TAREA|DESCANSO|TERMINAR|REPASAR|TEST VIRTUAL)/.test(n)?'S':(/\bEXAMEN\b/.test(n.replace(/PRE[\s-]*EXAMEN/g,''))?'E':'C');
+ var prof='',cuerpo=t,m=t.match(/\s{3,}([^\s].*?)\s*$/),mk=KN?t.match(KN):null,mj=t.match(/^(.*?)[\s.]+(JOS[EÉ]\s+S)\.?\s*$/i);
+ if(mj){prof='José Castellano';cuerpo=mj[1].trim();}
+  else if(mk&&mk[1]&&(!m||mk.index<=m.index)){prof=mk[1].trim();cuerpo=t.slice(0,mk.index).trim();}
  else if(m&&m[1].length<=30){prof=m[1].trim();cuerpo=t.slice(0,m.index).trim();}
  else if(kind!=='S'){var m2=t.match(/(?:\.\s+|\s-\s+|\s{2,})([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)\s*$/);
   if(m2){var pw=m2[1].trim().split(/\s+/);while(pw.length&&STOP.test(pw[0]))pw.shift();m2[1]=pw.join(' ');}
@@ -247,7 +248,7 @@ function dobleTurno(){
  S.blocks.forEach(function(b){for(var t=0;t<3;t++){var c=b.cls[t];if(!c||c.kind==='S')continue;
    c.partes.forEach(function(q){var k=sinT(q);if(k.replace(/\W/g,'').length<2)return;var id=k+'|'+b.d+'|'+t;var o=M[id]||(M[id]={n:q,d:b.d,t:t,g:[],v:0,tx:{}});if(o.g.indexOf(b.g)<0){o.g.push(b.g);if(c.virt)o.v++;o.tx[c.txt]=1;}});}});
  var T=Object.keys(M).map(function(k){return M[k];}).filter(function(o){return o.g.length>1;});
-  var comp=T.filter(function(o){return o.v===o.g.length&&Object.keys(o.tx).length===1;}),L=T.filter(function(o){return comp.indexOf(o)<0;});
+  var comp=T.filter(function(o){return o.v===o.g.length;}),L=T.filter(function(o){return comp.indexOf(o)<0;});
   var infoV=comp.length?'<div class="ayuda" style="margin-top:10px">ℹ️ Clases virtuales compartidas (mismo profe y misma clase para varios grupos; no cuentan como doble turno): '+comp.map(function(o){return o.n+' · '+DIA_C[o.d]+' '+TURNO_N[o.t]+' ('+unirGrupos(o.g)+')';}).join('; ')+'</div>':'';
  L.sort(function(a,b){return a.n.localeCompare(b.n,'es')||a.d-b.d||a.t-b.t;});
  var box=el('dblc');box.style.display='block';
