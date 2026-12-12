@@ -128,7 +128,10 @@ function analizar(wb){
   b.raw=[get(R+2,C),get(R+3,C),hayNoche(get,R,C)?get(R+4,C):null];for(var k=0;k<3;k++){var x=b.raw[k];if(x){var p=parseCelda(x);if(p){b.cls[k]=p;p.partes.forEach(function(q){var key=sinT(q);if(key.length>=2&&!STOP.test(key)&&!S.nombres[key])S.nombres[key]=q;});}}}
   b.lbl=String(below.v||'');b.titulo=String(tc.v||'').replace(/\s+/g,' ').trim();if(b.cls[0]||b.cls[1]||/^CSA\b/i.test(b.g))S.blocks.push(b);});});
  // segunda pasada: nombres conocidos al final de la celda (ej: "... esenciales Areco - Ariana")
- var conocidos=Object.keys(S.nombres).map(function(k){return S.nombres[k];}).filter(function(n){return n.length>=3&&!/^Ejemplos/i.test(n);});
+ // descartar "palabra + nombre" mal leído (ej: "Fracciones  Ailen") cuando el segundo ya existe solo como profe y el primero no
+  var solos={};Object.keys(S.nombres).forEach(function(k){if(k.indexOf(' ')<0)solos[k]=1;});
+  Object.keys(S.nombres).forEach(function(k){var mm=k.match(/^(\S+) (\S{3,})$/);if(mm&&solos[mm[2]]&&!solos[mm[1]])delete S.nombres[k];});
+  var conocidos=Object.keys(S.nombres).map(function(k){return S.nombres[k];}).filter(function(n){return n.length>=3&&!/^Ejemplos/i.test(n);});
  conocidos.slice().forEach(function(n){var m=n.match(/^(\S{3,}) [A-Z]$/);if(m&&conocidos.indexOf(m[1])<0)conocidos.push(m[1]);});
  conocidos.sort(function(a,b){return b.length-a.length;});
  var alt=conocidos.map(function(n){return n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|');
